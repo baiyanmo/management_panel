@@ -61,7 +61,7 @@ async def web_login(request: Request):
     body = await request.json()
     username = str(body.get("username", "")).strip()
     password = str(body.get("password", "")).strip()
-    expected_user = os.getenv("ADMIN_USERNAME", "pxfish").strip()
+    expected_user = os.getenv("ADMIN_USERNAME", "670276451@qq.com").strip()
     expected_key = os.getenv("API_ACCESS_KEY", "").strip()
     expected_pass = os.getenv("ADMIN_PASSWORD", expected_key).strip()
     if username != expected_user or (expected_pass and password != expected_pass):
