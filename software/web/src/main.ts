@@ -24,32 +24,41 @@ function broadcastDesktopPet(text: string) {
 
 function setupAuthModal(onUnlocked: () => void) {
   const modal = document.getElementById('auth-modal')!
+  const userInput = document.getElementById('auth-user') as HTMLInputElement
   const input = document.getElementById('auth-input') as HTMLInputElement
   const errEl = document.getElementById('auth-err')!
   const submitBtn = document.getElementById('auth-submit')!
   const openBtn = document.getElementById('btn-auth')!
 
   const openModal = (msg = '') => {
-    input.value = getApiKey()
+    userInput.value = localStorage.getItem('dafeiyu_user') || ''
+    input.value = ''
     errEl.textContent = msg
     modal.classList.add('open')
-    setTimeout(() => input.focus(), 50)
+    setTimeout(() => (userInput.value ? input.focus() : userInput.focus()), 50)
   }
 
   const verify = async () => {
-    const val = input.value.trim()
-    if (!val) {
-      errEl.textContent = '请输入访问密码'
+    const username = userInput.value.trim()
+    const password = input.value.trim()
+    if (!username || !password) {
+      errEl.textContent = '请输入账号和密码'
       return
     }
-    errEl.textContent = '验证中...'
+    errEl.textContent = '登录验证中...'
     try {
-      const res = await fetch('/api/light/status', { headers: { 'X-API-Key': val } })
-      if (res.status === 401) {
-        errEl.textContent = '密码错误，请重试'
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) {
+        errEl.textContent = data.detail || '账号或密码错误'
         return
       }
-      setApiKey(val)
+      localStorage.setItem('dafeiyu_user', username)
+      setApiKey(data.token || password)
       modal.classList.remove('open')
       onUnlocked()
     } catch {
@@ -58,11 +67,14 @@ function setupAuthModal(onUnlocked: () => void) {
   }
 
   submitBtn.addEventListener('click', () => void verify())
+  userInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.focus()
+  })
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') void verify()
   })
   openBtn.addEventListener('click', () => openModal())
-  window.addEventListener('dafeiyu-auth-required', () => openModal('访问密码未设置或已失效，请重新输入'))
+  window.addEventListener('dafeiyu-auth-required', () => openModal('请先登录以使用控制功能'))
 }
 
 async function main() {

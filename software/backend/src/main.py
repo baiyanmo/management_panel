@@ -43,7 +43,7 @@ app.add_middleware(
 @app.middleware("http")
 async def api_key_guard(request: Request, call_next):
     """公网统一访问密钥校验（桌面挂件 / 网页 / 小程序共用 .env 中的 API_ACCESS_KEY）"""
-    if request.method == "OPTIONS":
+    if request.method == "OPTIONS" or request.url.path == "/api/auth/login":
         return await call_next(request)
     expected = os.getenv("API_ACCESS_KEY", "").strip()
     if expected and (request.url.path.startswith("/api") or request.url.path.startswith("/v1")):
@@ -53,6 +53,20 @@ async def api_key_guard(request: Request, call_next):
         if bearer != expected and x_key != expected:
             return JSONResponse(status_code=401, content={"detail": "Unauthorized: invalid API_ACCESS_KEY"})
     return await call_next(request)
+
+
+@app.post("/api/auth/login")
+async def web_login(request: Request):
+    """网页端账号密码登录（默认账号 pxfish，密码同 API_ACCESS_KEY，均可在 .env 覆盖）"""
+    body = await request.json()
+    username = str(body.get("username", "")).strip()
+    password = str(body.get("password", "")).strip()
+    expected_user = os.getenv("ADMIN_USERNAME", "pxfish").strip()
+    expected_key = os.getenv("API_ACCESS_KEY", "").strip()
+    expected_pass = os.getenv("ADMIN_PASSWORD", expected_key).strip()
+    if username != expected_user or (expected_pass and password != expected_pass):
+        return JSONResponse(status_code=401, content={"ok": False, "detail": "账号或密码错误"})
+    return {"ok": True, "username": expected_user, "token": expected_key or password}
 
 # 挂载路由
 app.include_router(weather.router, prefix="/api")

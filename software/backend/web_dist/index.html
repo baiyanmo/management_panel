@@ -157,7 +157,7 @@
     }
     #btn-auth:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
   </style>
-  <script type="module" crossorigin src="/web/assets/index-D43jm39Q.js"></script>
+  <script type="module" crossorigin src="/web/assets/index-C8W5V8fD.js"></script>
   <link rel="stylesheet" crossorigin href="/web/assets/index-CZ2RrReP.css">
 </head>
 <body>
@@ -169,7 +169,7 @@
         <span class="pet-badge">桌面挂件联动中</span>
       </span>
       <div class="win-btns">
-        <button id="btn-auth" title="设置访问密码">🔑 密码</button>
+        <button id="btn-auth" title="账号登录 / 切换">👤 登录</button>
         <span>─</span><span>□</span><span>✕</span>
       </div>
     </div>
@@ -181,14 +181,15 @@
     </div>
   </div>
 
-  <!-- 访问密码弹窗 -->
+  <!-- 账号密码登录弹窗 -->
   <div id="auth-modal">
     <div class="auth-box">
-      <h3>🔐 请输入访问密码</h3>
-      <p>为防止陌生访客控灯或消耗额度，首次访问请输入大肥鱼控制密码（验证后本机自动记住）。</p>
-      <input id="auth-input" type="password" placeholder="请输入访问密码" autocomplete="off" />
+      <h3>🔐 大肥鱼控制系统登录</h3>
+      <p>请输入管理员账号和密码（验证通过后本机自动记住登录状态）。</p>
+      <input id="auth-user" type="text" placeholder="请输入账号" autocomplete="username" />
+      <input id="auth-input" type="password" placeholder="请输入密码" autocomplete="current-password" />
       <div id="auth-err" class="auth-err"></div>
-      <button id="auth-submit">进入控制系统</button>
+      <button id="auth-submit">登 录</button>
     </div>
   </div>
 
