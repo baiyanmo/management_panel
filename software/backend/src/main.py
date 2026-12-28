@@ -63,6 +63,11 @@ app.include_router(pet.router, prefix="/api")
 app.include_router(openai_compat.router, prefix="/v1")
 app.include_router(mqtt_page.router)
 
+# 挂载打包后的前端控制面板（存在 web_dist/ 时可直接访问 /web/）
+_WEB_DIST_DIR = Path(__file__).resolve().parent.parent / "web_dist"
+if _WEB_DIST_DIR.is_dir():
+    app.mount("/web", StaticFiles(directory=str(_WEB_DIST_DIR), html=True), name="web")
+
 # 挂载 dsh-pet 透明 webm 动画目录，供前端直接播放（零复制）
 _main_parents = Path(__file__).resolve().parents
 _PET_WEBM_DIR = (_main_parents[3] if len(_main_parents) > 3 else _main_parents[-1]) / "dsh-pet" / "dsh-pet" / "assets" / "webm"

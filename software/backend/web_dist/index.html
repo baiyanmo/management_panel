@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大肥鱼控制系统</title>
+  <link rel="icon" type="image/png" href="/web/favicon.png" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f1223; }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    /* ---------- 标题栏 ---------- */
+    #top-bar {
+      height: 42px;
+      flex-shrink: 0;
+      background: rgba(20, 24, 45, 0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      z-index: 20;
+      -webkit-app-region: drag;
+    }
+    #top-bar .title {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      color: #889;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #top-bar .title b { color: #dde; }
+    #top-bar .pet-badge {
+      font-size: 11px;
+      color: #4ecdc4;
+      background: rgba(78, 205, 196, 0.12);
+      border: 1px solid rgba(78, 205, 196, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    #top-bar .win-btns {
+      display: flex;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    #top-bar .win-btns span {
+      font-size: 14px;
+      color: #667;
+      cursor: default;
+      line-height: 1;
+    }
+    #top-bar .win-btns span:hover { color: #ccd; }
+
+    /* ---------- 主体控制面板区 ---------- */
+    #main-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 背景层：随灯光开关调节明暗，不影响前景面板可读性 */
+    #ambient-bg {
+      position: absolute;
+      inset: 0;
+      background: #14182b url('/src/models/bg.png') center/cover no-repeat;
+      transition: filter 0.6s ease;
+      filter: brightness(0.25);
+      z-index: 0;
+    }
+    #ambient-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(15, 18, 35, 0.62), rgba(15, 18, 35, 0.78));
+    }
+
+    /* 右侧主内容包装（承载聊天对话） */
+    #chat-stage {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      z-index: 5;
+      display: flex;
+      padding: 18px 22px;
+    }
+    /* 密码验证弹窗 */
+    #auth-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(10, 13, 26, 0.78);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #auth-modal.open { display: flex; }
+    .auth-box {
+      width: 340px;
+      background: rgba(24, 28, 48, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 24px;
+      color: #e2e8f0;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-box h3 { font-size: 16px; font-weight: 600; }
+    .auth-box p { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+    .auth-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .auth-box input:focus { border-color: #4ecdc4; }
+    .auth-box button {
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #4ecdc4, #3b82f6);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-err { font-size: 12px; color: #f87171; min-height: 16px; }
+    #btn-auth {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    #btn-auth:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  </style>
+  <script type="module" crossorigin src="/web/assets/index-D43jm39Q.js"></script>
+  <link rel="stylesheet" crossorigin href="/web/assets/index-CZ2RrReP.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 标题栏 -->
+    <div id="top-bar">
+      <span class="title">
+        🐟 <b>大肥鱼控制系统</b>
+        <span class="pet-badge">桌面挂件联动中</span>
+      </span>
+      <div class="win-btns">
+        <button id="btn-auth" title="设置访问密码">🔑 密码</button>
+        <span>─</span><span>□</span><span>✕</span>
+      </div>
+    </div>
+
+    <!-- 主体：左侧控制栏 + 右侧对话区 -->
+    <div id="main-area">
+      <div id="ambient-bg"></div>
+      <div id="chat-stage"></div>
+    </div>
+  </div>
+
+  <!-- 访问密码弹窗 -->
+  <div id="auth-modal">
+    <div class="auth-box">
+      <h3>🔐 请输入访问密码</h3>
+      <p>为防止陌生访客控灯或消耗额度，首次访问请输入大肥鱼控制密码（验证后本机自动记住）。</p>
+      <input id="auth-input" type="password" placeholder="请输入访问密码" autocomplete="off" />
+      <div id="auth-err" class="auth-err"></div>
+      <button id="auth-submit">进入控制系统</button>
+    </div>
+  </div>
+
+</body>
+</html>

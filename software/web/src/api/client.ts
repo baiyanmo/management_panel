@@ -1,12 +1,35 @@
 /** 后端 API 调用封装 */
 
 const BASE = '/api'
+const KEY_STORAGE = 'dafeiyu_api_key'
+
+export function getApiKey(): string {
+  return localStorage.getItem(KEY_STORAGE) || ''
+}
+
+export function setApiKey(key: string) {
+  const clean = key.trim()
+  if (clean) localStorage.setItem(KEY_STORAGE, clean)
+  else localStorage.removeItem(KEY_STORAGE)
+}
+
+export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const key = getApiKey()
+  return key ? { ...extra, 'X-API-Key': key } : { ...extra }
+}
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const resp = await fetch(BASE + url, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: authHeaders({
+      'Content-Type': 'application/json',
+      ...((options?.headers as Record<string, string>) || {}),
+    }),
   })
+  if (resp.status === 401) {
+    window.dispatchEvent(new Event('dafeiyu-auth-required'))
+    throw new Error('Unauthorized')
+  }
   if (!resp.ok) {
     const detail = await resp.json().catch(() => ({ detail: resp.statusText }))
     throw new Error(detail.detail || `HTTP ${resp.status}`)
@@ -36,9 +59,13 @@ export function fetchWeather(city = '邯郸'): Promise<WeatherData> {
 export function fetchTTS(text: string): Promise<ArrayBuffer> {
   return fetch(BASE + '/tts', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ text }),
   }).then(resp => {
+    if (resp.status === 401) {
+      window.dispatchEvent(new Event('dafeiyu-auth-required'))
+      throw new Error('Unauthorized')
+    }
     if (!resp.ok) throw new Error('TTS failed')
     return resp.arrayBuffer()
   })

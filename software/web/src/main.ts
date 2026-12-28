@@ -1,5 +1,6 @@
 import { HotelSidebar } from './ui/HotelSidebar'
 import { ChatDialog } from './ui/ChatDialog'
+import { authHeaders, getApiKey, setApiKey } from './api/client'
 
 void main()
 
@@ -7,7 +8,7 @@ void main()
 function triggerDesktopPet(payload: { action?: string; light?: string; name?: string }) {
   fetch('/api/pet/action', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   }).catch(() => {})
 }
@@ -16,9 +17,52 @@ function triggerDesktopPet(payload: { action?: string; light?: string; name?: st
 function broadcastDesktopPet(text: string) {
   fetch('/api/pet/say', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ text }),
   }).catch(() => {})
+}
+
+function setupAuthModal(onUnlocked: () => void) {
+  const modal = document.getElementById('auth-modal')!
+  const input = document.getElementById('auth-input') as HTMLInputElement
+  const errEl = document.getElementById('auth-err')!
+  const submitBtn = document.getElementById('auth-submit')!
+  const openBtn = document.getElementById('btn-auth')!
+
+  const openModal = (msg = '') => {
+    input.value = getApiKey()
+    errEl.textContent = msg
+    modal.classList.add('open')
+    setTimeout(() => input.focus(), 50)
+  }
+
+  const verify = async () => {
+    const val = input.value.trim()
+    if (!val) {
+      errEl.textContent = '请输入访问密码'
+      return
+    }
+    errEl.textContent = '验证中...'
+    try {
+      const res = await fetch('/api/light/status', { headers: { 'X-API-Key': val } })
+      if (res.status === 401) {
+        errEl.textContent = '密码错误，请重试'
+        return
+      }
+      setApiKey(val)
+      modal.classList.remove('open')
+      onUnlocked()
+    } catch {
+      errEl.textContent = '无法连接后端服务'
+    }
+  }
+
+  submitBtn.addEventListener('click', () => void verify())
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') void verify()
+  })
+  openBtn.addEventListener('click', () => openModal())
+  window.addEventListener('dafeiyu-auth-required', () => openModal('访问密码未设置或已失效，请重新输入'))
 }
 
 async function main() {
@@ -62,6 +106,11 @@ async function main() {
   })
   chatStage.appendChild(chat.element)
 
+  // ---- 访问密码弹窗 ----
+  setupAuthModal(() => {
+    sidebar.loadData()
+  })
+
   // ---- 桌面挂件聊天记录反向同步到网页对话框 ----
   setupPetChatSync(chat)
 }
@@ -86,7 +135,7 @@ function setupPetChatSync(chat: ChatDialog) {
 
   const poll = async () => {
     try {
-      const resp = await fetch('/api/pet/chat-history?rounds=10')
+      const resp = await fetch('/api/pet/chat-history?rounds=10', { headers: authHeaders() })
       if (!resp.ok) return
       const data = await resp.json()
       if (!data.ok || !Array.isArray(data.messages)) return
