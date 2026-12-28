@@ -1,0 +1,40 @@
+# 完整自建版编排（同时部署 ThingsBoard + FastAPI 后端）
+# 适用环境：2GB 及以上物理内存的服务器
+# 启动命令：docker compose -f docker-compose.full.yml up -d --build
+
+services:
+  thingsboard:
+    image: thingsboard/tb-postgres:latest
+    container_name: thingsboard-ce
+    restart: unless-stopped
+    ports:
+      - "8080:9090"   # ThingsBoard Web 控制台 & REST API
+      - "1883:1883"   # MQTT (供 ESP32 / 硬件设备连接)
+    environment:
+      TB_QUEUE_TYPE: in-memory
+      JAVA_OPTS: "-Xms512M -Xmx1024M"
+    volumes:
+      - tb-data:/data
+      - tb-logs:/var/log/thingsboard
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      network: host
+    container_name: dafeiyu-backend
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ./backend/.env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8001"
+      RELOAD: "false"
+      THINGSBOARD_URL: "http://127.0.0.1:8080"
+    depends_on:
+      - thingsboard
+
+volumes:
+  tb-data:
+  tb-logs:

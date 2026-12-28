@@ -1,0 +1,33 @@
+# 敏感密钥文件（严禁上传）
+**/.env
+**/.env.local
+**/.env.*.local
+
+# 依赖与构建产物
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/*.pyc
+**/.pio/
+**/Objects/
+**/Listings/
+**/DebugConfig/
+**/RTE/
+
+# 临时打包文件
+software/dafeiyu-deploy.zip
+software/_deploy_tmp/
+
+# 外部独立项目与文档（不纳入本仓库）
+/dsh/
+/dsh-pet/
+/DEMO/
+/winform/
+*.doc
+*.docx
+开题报告_*.md
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+**/.claude/

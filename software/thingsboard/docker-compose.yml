@@ -1,0 +1,20 @@
+services:
+  thingsboard:
+    image: thingsboard/tb-postgres:latest
+    container_name: thingsboard-ce
+    restart: unless-stopped
+    ports:
+      - "8080:9090"   # Web 管理后台 & REST API (http://localhost:8080)
+      - "1883:1883"   # MQTT (供 ESP32 连接)
+    environment:
+      TB_QUEUE_TYPE: in-memory
+      # 限制内存占用，适合本机开发；如内存充裕可调大至 -Xmx2048M
+      JAVA_OPTS: "-Xms512M -Xmx1024M"
+    volumes:
+      # Windows 下使用命名卷可避免 PostgreSQL 文件权限报错
+      - tb-data:/data
+      - tb-logs:/var/log/thingsboard
+
+volumes:
+  tb-data:
+  tb-logs:

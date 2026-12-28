@@ -1,0 +1,20 @@
+# 轻量复刻版 ThingsBoard 编排（内置 1883 MQTT Broker + 8001 Web/API，总内存 ~50MB）
+# 完全复刻 ThingsBoard 属性隔离逻辑，ESP32 一行代码不用改
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      network: host
+    container_name: dafeiyu-backend
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ./backend/.env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8001"
+      RELOAD: "false"
+      MQTT_BIND_HOST: "0.0.0.0"
+      MQTT_BIND_PORT: "1883"

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大肥鱼控制系统</title>
+  <link rel="icon" type="image/png" href="/web/favicon.png" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f1223; }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    /* ---------- 标题栏 ---------- */
+    #top-bar {
+      height: 42px;
+      flex-shrink: 0;
+      background: rgba(20, 24, 45, 0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      z-index: 20;
+      -webkit-app-region: drag;
+    }
+    #top-bar .title {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      color: #889;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #top-bar .title b { color: #dde; }
+    #top-bar .pet-badge {
+      font-size: 11px;
+      color: #4ecdc4;
+      background: rgba(78, 205, 196, 0.12);
+      border: 1px solid rgba(78, 205, 196, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    #top-bar .win-btns {
+      display: flex;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    #top-bar .win-btns span {
+      font-size: 14px;
+      color: #667;
+      cursor: default;
+      line-height: 1;
+    }
+    #top-bar .win-btns span:hover { color: #ccd; }
+
+    /* ---------- 主体控制面板区 ---------- */
+    #main-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 背景层：随灯光开关调节明暗，不影响前景面板可读性 */
+    #ambient-bg {
+      position: absolute;
+      inset: 0;
+      background: #14182b url('/src/models/bg.png') center/cover no-repeat;
+      transition: filter 0.6s ease;
+      filter: brightness(0.25);
+      z-index: 0;
+    }
+    #ambient-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(15, 18, 35, 0.62), rgba(15, 18, 35, 0.78));
+    }
+
+    /* 右侧主内容包装（承载聊天对话） */
+    #chat-stage {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      z-index: 5;
+      display: flex;
+      padding: 18px 22px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 标题栏 -->
+    <div id="top-bar">
+      <span class="title">
+        🐟 <b>大肥鱼控制系统</b>
+        <span class="pet-badge">桌面挂件联动中</span>
+      </span>
+      <div class="win-btns">
+        <span>─</span><span>□</span><span>✕</span>
+      </div>
+    </div>
+
+    <!-- 主体：左侧控制栏 + 右侧对话区 -->
+    <div id="main-area">
+      <div id="ambient-bg"></div>
+      <div id="chat-stage"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
