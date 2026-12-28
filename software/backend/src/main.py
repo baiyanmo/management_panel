@@ -16,20 +16,8 @@ from src.routes import tts
 from src.routes import light
 from src.routes import pet
 from src.routes import openai_compat
-from src.routes import mqtt_page
-from src.tools.mqtt_light import start_mqtt_broker, stop_mqtt_broker
 
-app = FastAPI(title="大肥鱼控制系统 API")
-
-
-@app.on_event("startup")
-async def _on_startup():
-    await start_mqtt_broker()
-
-
-@app.on_event("shutdown")
-async def _on_shutdown():
-    await stop_mqtt_broker()
+app = FastAPI(title="大肥鱼控制系统 API (Full ThingsBoard)")
 
 # CORS 允许前端跨域
 app.add_middleware(
@@ -61,7 +49,6 @@ app.include_router(tts.router, prefix="/api")
 app.include_router(light.router, prefix="/api")
 app.include_router(pet.router, prefix="/api")
 app.include_router(openai_compat.router, prefix="/v1")
-app.include_router(mqtt_page.router)
 
 # 挂载 dsh-pet 透明 webm 动画目录，供前端直接播放（零复制）
 _main_parents = Path(__file__).resolve().parents

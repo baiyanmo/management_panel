@@ -1,6 +1,6 @@
 """豆包 Function Calling 工具定义 — 供大模型调用的外部能力"""
 import logging
-from .mqtt_light import send_shared_attributes
+from .thingsboard_api import send_shared_attributes
 from .actions import Live2DActions
 from .weather import fetch_weather
 from .time import now
