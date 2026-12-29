@@ -13,12 +13,17 @@ static void handle_light_cmd(const char *cmd)
 		Serial_SendString("pong\n");
 		return;
 	}
-	/* 舵机角度指令：motor=0 ~ motor=180（由 ESP32 透传下发） */
+	/* 舵机角度指令：motor=0 ~ motor=180；motor=999 表示来回挥手摆动 3 次 */
 	{
 		const char *p = strstr(cmd, "motor=");
 		if(p != NULL)
 		{
 			int angle = atoi(p + 6);
+			if(angle == 999)
+			{
+				Servo_Wave(3);
+				return;
+			}
 			if(angle < 0) angle = 0;
 			if(angle > 180) angle = 180;
 			Servo_SetAngle((uint16_t)angle);

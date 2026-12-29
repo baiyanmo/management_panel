@@ -2,6 +2,7 @@
 #define _SERVO_H_
 
 #include "stm32f10x.h"
+#include "delay.h"
 
 /*
  * SG90 / MG996R 舵机驱动（PA0 = TIM2_CH1，50Hz PWM，周期 20ms）
@@ -16,6 +17,19 @@ static inline void Servo_SetAngle(uint16_t angle)
 	/* 0° -> 500us (0.5ms), 90° -> 1500us (1.5ms), 180° -> 2500us (2.5ms) */
 	pulse = (uint16_t)(500 + ((uint32_t)angle * 2000) / 180);
 	TIM2->CCR1 = pulse;
+}
+
+static inline void Servo_Wave(uint8_t times)
+{
+	uint8_t i;
+	for(i = 0; i < times; i++)
+	{
+		Servo_SetAngle(45);
+		Delay_ms(350);
+		Servo_SetAngle(135);
+		Delay_ms(350);
+	}
+	Servo_SetAngle(90);
 }
 
 static inline void Servo_Init(void)

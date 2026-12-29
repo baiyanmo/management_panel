@@ -1,4 +1,5 @@
 """豆包 Function Calling 工具定义 — 供大模型调用的外部能力"""
+import asyncio
 import base64
 import logging
 import os
@@ -117,7 +118,7 @@ SERVO_TOOL = {
     "type": "function",
     "function": {
         "name": "control_servo",
-        "description": "控制 STM32 上的舵机旋转到指定角度（0 到 180 度）。当用户要求转舵机、开门/关门、调角度、归零等操作时调用。",
+        "description": "控制 STM32 上的舵机：可以转到单个角度（angle），或者按角度序列依次连续转动（sequence，例如挥手 [45, 135, 45, 135, 90] 或记忆里用户教过的自定义动作）。",
         "parameters": {
             "type": "object",
             "properties": {
@@ -125,10 +126,19 @@ SERVO_TOOL = {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 180,
-                    "description": "目标角度（0~180 的整数，例如 0、45、90、180）",
+                    "description": "单次目标角度（0~180 的整数）",
+                },
+                "sequence": {
+                    "type": "array",
+                    "items": {"type": "integer", "minimum": 0, "maximum": 180},
+                    "description": "连续动作的角度序列（最多 12 步），例如挥手 [45, 135, 45, 135, 45, 135, 90]。",
+                },
+                "interval": {
+                    "type": "number",
+                    "description": "序列每步之间的间隔秒数，默认 0.45 秒（范围 0.2~2.0）。",
                 },
             },
-            "required": ["angle"],
+            "required": [],
         },
     },
 }
@@ -138,14 +148,39 @@ LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL, MEMORY_TOOL, SERV
 
 # ────────────────── 工具实现 ──────────────────
 
-async def control_servo(angle: int) -> tuple[str, str | None, str | None, str | None]:
-    """控制 STM32 舵机角度（0~180 度）。"""
+async def control_servo(
+    angle: int | None = None,
+    sequence: list[int] | None = None,
+    interval: float = 0.45,
+) -> tuple[str, str | None, str | None, str | None]:
+    """控制 STM32 舵机：支持单角度或自定义角度序列（可由大模型结合记忆动态编排）。"""
     if not is_device_online():
         emotion, action_name = Live2DActions.black_face()
         return ("设备当前离线，无法控制舵机，请检查 ESP32 是否已通电联网。", emotion, action_name, None)
 
+    if sequence and isinstance(sequence, list):
+        steps: list[int] = []
+        for item in sequence[:12]:
+            try:
+                steps.append(max(0, min(180, int(item))))
+            except (TypeError, ValueError):
+                continue
+        if not steps:
+            return ("角度序列为空，未执行", None, None, None)
+        try:
+            gap = max(0.2, min(2.0, float(interval)))
+        except (TypeError, ValueError):
+            gap = 0.45
+
+        for idx, deg in enumerate(steps):
+            await send_shared_attributes({"motor": deg})
+            if idx < len(steps) - 1:
+                await asyncio.sleep(gap)
+        emotion, action_name = Live2DActions.hair_back2()
+        return (f"已按动作序列转动舵机：{steps}", emotion, action_name, None)
+
     try:
-        deg = int(angle)
+        deg = int(angle if angle is not None else 90)
     except (TypeError, ValueError):
         deg = 90
     deg = max(0, min(180, deg))
@@ -302,6 +337,10 @@ async def execute_tool(tool_name: str, tool_args: dict):
         emotion, action_name = Live2DActions.star()
         return (f"已记住：{content}", emotion, action_name, None)
     if tool_name == "control_servo":
-        return await control_servo(tool_args.get("angle", 90))
+        return await control_servo(
+            angle=tool_args.get("angle"),
+            sequence=tool_args.get("sequence"),
+            interval=tool_args.get("interval", 0.45),
+        )
     logger.warning(f"未知工具调用: {tool_name}")
     return (f"不支持的工具: {tool_name}", None, None, None)
