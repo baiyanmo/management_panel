@@ -9,6 +9,7 @@ from .mqtt_light import send_shared_attributes, is_device_online
 from .actions import Live2DActions
 from .weather import fetch_weather
 from .time import now
+from .memory import add_memory
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,29 @@ CAMERA_TOOL = {
     },
 }
 
-LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL]
+MEMORY_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "save_memory",
+        "description": "记住用户的偏好、称呼、常住城市或重要事项（默认保存 7 天后自动过期删除）。当用户说“记住我喜欢...”“以后叫我...”或透露长期偏好时调用。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "string",
+                    "description": "需要记住的简短事实，例如：用户喜欢开黄灯、用户常住邯郸。",
+                },
+                "ttl_days": {
+                    "type": "number",
+                    "description": "保留天数，默认 7 天，最多 30 天。",
+                },
+            },
+            "required": ["content"],
+        },
+    },
+}
+
+LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL, MEMORY_TOOL]
 
 
 # ────────────────── 工具实现 ──────────────────
@@ -233,5 +256,13 @@ async def execute_tool(tool_name: str, tool_args: dict):
     if tool_name == "see_camera":
         question = tool_args.get("question", "请简短描述当前画面里看到了什么")
         return await see_camera(question)
+    if tool_name == "save_memory":
+        content = str(tool_args.get("content", "")).strip()
+        ttl_days = tool_args.get("ttl_days")
+        if not content:
+            return ("记忆内容为空，未保存", None, None, None)
+        add_memory(content, ttl_days=float(ttl_days) if ttl_days else None)
+        emotion, action_name = Live2DActions.star()
+        return (f"已记住：{content}", emotion, action_name, None)
     logger.warning(f"未知工具调用: {tool_name}")
     return (f"不支持的工具: {tool_name}", None, None, None)

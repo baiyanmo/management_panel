@@ -19,6 +19,7 @@ from src.routes import camera
 from src.routes import openai_compat
 from src.routes import mqtt_page
 from src.tools.mqtt_light import start_mqtt_broker, stop_mqtt_broker
+from src.tools.memory import start_memory_cleanup, stop_memory_cleanup
 
 app = FastAPI(title="大肥鱼控制系统 API")
 
@@ -26,10 +27,12 @@ app = FastAPI(title="大肥鱼控制系统 API")
 @app.on_event("startup")
 async def _on_startup():
     await start_mqtt_broker()
+    await start_memory_cleanup()
 
 
 @app.on_event("shutdown")
 async def _on_shutdown():
+    await stop_memory_cleanup()
     await stop_mqtt_broker()
 
 # CORS 允许前端跨域

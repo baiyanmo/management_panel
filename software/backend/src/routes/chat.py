@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from ..config import DOUBAO_CHAT_KEY
 from ..schemas.chat import ChatRequest, ChatOut
 from ..tools.llm_tools import LLM_TOOLS, execute_tool
+from ..tools.memory import format_memories_for_prompt
 
 router = APIRouter()
 
@@ -26,6 +27,7 @@ SYSTEM_PROMPT = """你是大肥鱼控制系统的 AI 助手，名叫'大肥鱼'�
   - 当用户询问现在几点、今天日期或星期几时，请调用 get_current_time 工具。
   - 当用户让你看一眼、或询问摄像头画面/房间里有什么/有没有人/灯亮没亮时，请调用 see_camera 工具。
   - 如果 see_camera 识别到画面里有人在，回复时请主动、俏皮地询问用户要不要帮忙开灯。
+  - 当用户明确让你记住某件事、或提到个人偏好/称呼/常住城市时，请调用 save_memory 工具记住。
   - 如果用户要求的功能目前没有对应工具（如控制空调、窗帘等），请礼貌地回复"抱歉，该功能暂且还不支持哦~"。"""
 
 # ────────────────── 流式生成器 ──────────────────
@@ -49,9 +51,10 @@ async def _stream(payload: dict):
 @router.post("/chat")
 async def chat(req: ChatRequest):
     emotion, action, light_state = None, None, None
+    system_prompt = SYSTEM_PROMPT + format_memories_for_prompt()
     payload = {
         "model": MODEL,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}]
+        "messages": [{"role": "system", "content": system_prompt}]
                   + [m.model_dump() for m in req.messages],
         "stream": req.stream,
         "max_tokens": req.max_tokens,
