@@ -74,7 +74,10 @@ function setupAuthModal(onUnlocked: () => void) {
     if (e.key === 'Enter') void verify()
   })
   openBtn.addEventListener('click', () => openModal())
-  window.addEventListener('dafeiyu-auth-required', () => openModal('请先登录以使用控制功能'))
+  window.addEventListener('dafeiyu-auth-required', () => {
+    if (modal.classList.contains('open')) return
+    openModal('请先登录以使用控制功能')
+  })
 }
 
 async function main() {
