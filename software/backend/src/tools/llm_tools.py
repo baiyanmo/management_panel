@@ -1,11 +1,19 @@
 """豆包 Function Calling 工具定义 — 供大模型调用的外部能力"""
+import base64
 import logging
+import os
+import time
+import httpx
+from ..config import DOUBAO_CHAT_KEY
 from .mqtt_light import send_shared_attributes
 from .actions import Live2DActions
 from .weather import fetch_weather
 from .time import now
 
 logger = logging.getLogger(__name__)
+
+ARK_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+DEFAULT_VISION_MODEL = "ep-20260607142413-sd26g"
 
 # ────────────────── 工具 Schema（OpenAI function calling 格式） ──────────────────
 
@@ -64,7 +72,25 @@ TIME_TOOL = {
     },
 }
 
-LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL]
+CAMERA_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "see_camera",
+        "description": "通过 ESP32-S3-CAM 摄像头查看当前实时画面并识别内容。当用户让你看一眼、或询问房间里有什么、有没有人、灯亮没亮、桌子上有什么时调用。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "question": {
+                    "type": "string",
+                    "description": "需要重点观察的问题，例如：房间里有人吗、灯亮着吗、桌上有什么。",
+                },
+            },
+            "required": [],
+        },
+    },
+}
+
+LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL]
 
 
 # ────────────────── 工具实现 ──────────────────
@@ -125,6 +151,65 @@ async def get_current_time() -> tuple[str, str | None, str | None, str | None]:
     return (text, emotion, action_name, None)
 
 
+async def see_camera(question: str = "请简短描述当前画面里看到了什么") -> tuple[str, str | None, str | None, str | None]:
+    """抓取 ESP32-S3-CAM 最新一帧，调用豆包多模态模型进行视觉识别。"""
+    from ..routes.camera import get_latest_frame
+
+    frame, ts = get_latest_frame()
+    if not frame:
+        emotion, action_name = Live2DActions.black_face()
+        return ("摄像头当前没有画面（ESP32-S3-CAM 尚未推送图像）。", emotion, action_name, None)
+
+    age = time.time() - ts
+    if age > 30:
+        emotion, action_name = Live2DActions.black_face()
+        return (f"摄像头已离线（最后一次收到画面是 {int(age)} 秒前）。", emotion, action_name, None)
+
+    q = (question or "").strip() or "请简短描述当前画面里看到了什么"
+    b64 = base64.b64encode(frame).decode("ascii")
+    vision_model = os.getenv("DOUBAO_VISION_MODEL", DEFAULT_VISION_MODEL).strip() or DEFAULT_VISION_MODEL
+
+    payload = {
+        "model": vision_model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": f"你是大肥鱼的视觉模块，请客观简洁地回答：{q}"},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                ],
+            }
+        ],
+        "max_tokens": 256,
+        "temperature": 0.3,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                ARK_URL,
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {DOUBAO_CHAT_KEY}",
+                    "Content-Type": "application/json",
+                },
+            )
+            data = resp.json()
+            if resp.status_code != 200 or "choices" not in data:
+                err_msg = data.get("error", {}).get("message") or str(data)
+                logger.warning(f"视觉模型调用失败: {err_msg}")
+                emotion, action_name = Live2DActions.black_face()
+                return (f"摄像头已拍到画面，但视觉识别接口调用失败：{err_msg}", emotion, action_name, None)
+
+            desc = data["choices"][0]["message"].get("content", "").strip()
+            emotion, action_name = Live2DActions.star()
+            return (f"摄像头画面识别结果：{desc}", emotion, action_name, None)
+    except Exception as e:
+        logger.warning(f"视觉识别异常: {e}")
+        emotion, action_name = Live2DActions.black_face()
+        return (f"视觉识别请求出错：{e}", emotion, action_name, None)
+
+
 # ────────────────── 工具执行（豆包 tool calling 入口） ──────────────────
 
 async def execute_tool(tool_name: str, tool_args: dict):
@@ -138,5 +223,8 @@ async def execute_tool(tool_name: str, tool_args: dict):
         return await get_weather(city)
     if tool_name == "get_current_time":
         return await get_current_time()
+    if tool_name == "see_camera":
+        question = tool_args.get("question", "请简短描述当前画面里看到了什么")
+        return await see_camera(question)
     logger.warning(f"未知工具调用: {tool_name}")
     return (f"不支持的工具: {tool_name}", None, None, None)

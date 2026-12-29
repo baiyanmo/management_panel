@@ -152,3 +152,29 @@ export function fetchRooms(params?: {
   const query = qs.toString()
   return request(`/rooms${query ? '?' + query : ''}`)
 }
+
+// --- 摄像头视觉 ---
+
+export interface CameraStatusResponse {
+  ok: boolean
+  online: boolean
+  age_sec: number | null
+  size: number
+  seq: number
+}
+
+export function fetchCameraStatus(): Promise<CameraStatusResponse> {
+  return request<CameraStatusResponse>('/camera/status')
+}
+
+export function getCameraStreamUrl(): string {
+  const key = getApiKey()
+  const qs = key ? `?token=${encodeURIComponent(key)}&t=${Date.now()}` : `?t=${Date.now()}`
+  return `${BASE}/camera/stream${qs}`
+}
+
+export function getCameraSnapshotUrl(): string {
+  const key = getApiKey()
+  const qs = key ? `?token=${encodeURIComponent(key)}&t=${Date.now()}` : `?t=${Date.now()}`
+  return `${BASE}/camera/snapshot${qs}`
+}

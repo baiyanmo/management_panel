@@ -15,6 +15,7 @@ from src.routes import chat
 from src.routes import tts
 from src.routes import light
 from src.routes import pet
+from src.routes import camera
 from src.routes import openai_compat
 from src.routes import mqtt_page
 from src.tools.mqtt_light import start_mqtt_broker, stop_mqtt_broker
@@ -50,7 +51,8 @@ async def api_key_guard(request: Request, call_next):
         auth = request.headers.get("authorization", "")
         bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
         x_key = request.headers.get("x-api-key", "").strip()
-        if bearer != expected and x_key != expected:
+        q_token = request.query_params.get("token", "").strip()
+        if bearer != expected and x_key != expected and q_token != expected:
             return JSONResponse(status_code=401, content={"detail": "Unauthorized: invalid API_ACCESS_KEY"})
     return await call_next(request)
 
@@ -74,6 +76,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(tts.router, prefix="/api")
 app.include_router(light.router, prefix="/api")
 app.include_router(pet.router, prefix="/api")
+app.include_router(camera.router, prefix="/api")
 app.include_router(openai_compat.router, prefix="/v1")
 app.include_router(mqtt_page.router)
 

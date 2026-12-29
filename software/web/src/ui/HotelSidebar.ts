@@ -1,5 +1,12 @@
 import './hotelSidebar.css'
-import { fetchWeather, controlLight, fetchLightStatus, type WeatherData } from '../api/client'
+import {
+  fetchWeather,
+  controlLight,
+  fetchLightStatus,
+  fetchCameraStatus,
+  getCameraStreamUrl,
+  type WeatherData,
+} from '../api/client'
 
 export interface SidebarCallbacks {
   /** 灯光颜色变化 'red' | 'yellow' | 'green' | 'off' */
@@ -23,6 +30,15 @@ export class HotelSidebar {
   private _weatherWindEl!: HTMLElement
   private _lightLabelEl!: HTMLElement
   private _lightBtns!: NodeListOf<HTMLElement>
+  private _camDotEl!: HTMLElement
+  private _camStatusEl!: HTMLElement
+  private _camToggleBtn!: HTMLButtonElement
+  private _camViewEl!: HTMLElement
+  private _camImgEl!: HTMLImageElement
+  private _camExpandBtn!: HTMLButtonElement
+  private _camLightboxEl!: HTMLElement
+  private _camLightboxImgEl!: HTMLImageElement
+  private _camStreaming = false
 
   // 当前灯光颜色
   private _lightColor: string = 'off'
@@ -79,6 +95,36 @@ export class HotelSidebar {
           <span id="hs-light-label">⚫ 灯已关闭</span>
         </div>
       </div>
+
+      <!-- 实时视觉 -->
+      <div class="panel camera-panel">
+        <div class="camera-header">
+          <div class="panel-title">📷 实时视觉</div>
+          <span class="cam-badge">
+            <i class="cam-dot" id="hs-cam-dot"></i>
+            <span id="hs-cam-status">未连接</span>
+          </span>
+        </div>
+        <div class="camera-view" id="hs-cam-view" title="点击放大画面">
+          <img id="hs-cam-img" alt="ESP32-S3-CAM 画面" />
+          <div class="camera-placeholder">点击下方按钮开启预览</div>
+        </div>
+        <div class="cam-actions">
+          <button class="cam-toggle-btn" id="hs-cam-toggle">▶ 开启实时画面</button>
+          <button class="cam-expand-btn" id="hs-cam-expand" title="大屏查看">🔍 大屏</button>
+        </div>
+      </div>
+
+      <!-- 大屏预览弹窗 -->
+      <div class="camera-lightbox" id="hs-cam-lightbox">
+        <div class="camera-lightbox-box">
+          <div class="camera-lightbox-bar">
+            <span>📷 ESP32-S3-CAM 实时画面</span>
+            <button class="camera-lightbox-close" id="hs-cam-lb-close">✕ 关闭</button>
+          </div>
+          <img id="hs-cam-lb-img" alt="ESP32-S3-CAM 大屏画面" />
+        </div>
+      </div>
     `
 
     // 缓存引用
@@ -89,6 +135,14 @@ export class HotelSidebar {
     this._weatherWindEl = el.querySelector('#hs-wind')!
     this._lightBtns = el.querySelectorAll('#hs-light-btns .light-btn')
     this._lightLabelEl = el.querySelector('#hs-light-label')!
+    this._camDotEl = el.querySelector('#hs-cam-dot')!
+    this._camStatusEl = el.querySelector('#hs-cam-status')!
+    this._camToggleBtn = el.querySelector('#hs-cam-toggle')!
+    this._camViewEl = el.querySelector('#hs-cam-view')!
+    this._camImgEl = el.querySelector('#hs-cam-img')!
+    this._camExpandBtn = el.querySelector('#hs-cam-expand')!
+    this._camLightboxEl = el.querySelector('#hs-cam-lightbox')!
+    this._camLightboxImgEl = el.querySelector('#hs-cam-lb-img')!
 
     this._bindEvents()
   }
@@ -99,6 +153,21 @@ export class HotelSidebar {
         const color = btn.dataset.color || 'off'
         this.setLightColor(color)
       })
+    })
+    this._camToggleBtn.addEventListener('click', () => {
+      this._toggleCameraStream()
+    })
+    this._camExpandBtn.addEventListener('click', () => {
+      this._openCameraLightbox()
+    })
+    this._camViewEl.addEventListener('click', () => {
+      if (this._camStreaming) this._openCameraLightbox()
+    })
+    this._camLightboxEl.querySelector('#hs-cam-lb-close')?.addEventListener('click', () => {
+      this._closeCameraLightbox()
+    })
+    this._camLightboxEl.addEventListener('click', (e) => {
+      if (e.target === this._camLightboxEl) this._closeCameraLightbox()
     })
   }
 
@@ -209,5 +278,43 @@ export class HotelSidebar {
     } catch (err) {
       console.warn('[sidebar] 灯光状态轮询失败:', err)
     }
+
+    try {
+      const cam = await fetchCameraStatus()
+      this._camDotEl.classList.toggle('online', cam.online)
+      this._camStatusEl.textContent = cam.online ? '在线' : '离线'
+    } catch {
+      this._camDotEl.classList.remove('online')
+      this._camStatusEl.textContent = '未连接'
+    }
+  }
+
+  private _toggleCameraStream() {
+    this._camStreaming = !this._camStreaming
+    if (this._camStreaming) {
+      this._camImgEl.src = getCameraStreamUrl()
+      this._camViewEl.classList.add('active')
+      this._camToggleBtn.textContent = '⏹ 暂停画面'
+      this._camToggleBtn.classList.add('active')
+    } else {
+      this._camImgEl.removeAttribute('src')
+      this._camViewEl.classList.remove('active')
+      this._camToggleBtn.textContent = '▶ 开启实时画面'
+      this._camToggleBtn.classList.remove('active')
+      this._closeCameraLightbox()
+    }
+  }
+
+  private _openCameraLightbox() {
+    if (!this._camStreaming) {
+      this._toggleCameraStream()
+    }
+    this._camLightboxImgEl.src = this._camImgEl.src || getCameraStreamUrl()
+    this._camLightboxEl.classList.add('open')
+  }
+
+  private _closeCameraLightbox() {
+    this._camLightboxEl.classList.remove('open')
+    this._camLightboxImgEl.removeAttribute('src')
   }
 }
