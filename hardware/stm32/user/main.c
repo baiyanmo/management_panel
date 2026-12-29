@@ -1,4 +1,5 @@
 #include "main.h"
+#include "stdlib.h"
 #include "stm32f10x_usart.h"
 
 // LED状态 0=关 1=开
@@ -11,6 +12,18 @@ static void handle_light_cmd(const char *cmd)
 	{
 		Serial_SendString("pong\n");
 		return;
+	}
+	/* 舵机角度指令：motor=0 ~ motor=180（由 ESP32 透传下发） */
+	{
+		const char *p = strstr(cmd, "motor=");
+		if(p != NULL)
+		{
+			int angle = atoi(p + 6);
+			if(angle < 0) angle = 0;
+			if(angle > 180) angle = 180;
+			Servo_SetAngle((uint16_t)angle);
+			return;
+		}
 	}
 	if(strstr(cmd, "red") != NULL || strstr(cmd, "RED") != NULL)
 	{
@@ -46,6 +59,7 @@ int main()
 {
 	JTAG_SWD_Config();
 	LED_Config();                    // PA3=红灯  PA4=黄灯  PA5=绿灯
+	Servo_Init();                    // PA0=舵机 PWM (TIM2_CH1, 50Hz, 默认 90°)
 	USART1_Config(9600);             // USART1: JDY-31 无线蓝牙串口模块 (PA9=TX, PA10=RX, 9600)
 	Serial_Init();                   // USART3: ESP32 WiFi 串口桥接 (PB10=TX, PB11=RX, 9600)
 

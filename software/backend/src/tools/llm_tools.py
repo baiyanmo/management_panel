@@ -113,10 +113,47 @@ MEMORY_TOOL = {
     },
 }
 
-LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL, MEMORY_TOOL]
+SERVO_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "control_servo",
+        "description": "控制 STM32 上的舵机旋转到指定角度（0 到 180 度）。当用户要求转舵机、开门/关门、调角度、归零等操作时调用。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "angle": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 180,
+                    "description": "目标角度（0~180 的整数，例如 0、45、90、180）",
+                },
+            },
+            "required": ["angle"],
+        },
+    },
+}
+
+LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL, MEMORY_TOOL, SERVO_TOOL]
 
 
 # ────────────────── 工具实现 ──────────────────
+
+async def control_servo(angle: int) -> tuple[str, str | None, str | None, str | None]:
+    """控制 STM32 舵机角度（0~180 度）。"""
+    if not is_device_online():
+        emotion, action_name = Live2DActions.black_face()
+        return ("设备当前离线，无法控制舵机，请检查 ESP32 是否已通电联网。", emotion, action_name, None)
+
+    try:
+        deg = int(angle)
+    except (TypeError, ValueError):
+        deg = 90
+    deg = max(0, min(180, deg))
+
+    await send_shared_attributes({"motor": deg})
+    emotion, action_name = Live2DActions.hair_back2()
+    return (f"已将舵机转动到 {deg} 度", emotion, action_name, None)
+
 
 async def control_light(action: str, color: str = "red") -> tuple[str, str | None, str | None, str | None]:
     """开关灯 / 切换颜色。"""
@@ -264,5 +301,7 @@ async def execute_tool(tool_name: str, tool_args: dict):
         add_memory(content, ttl_days=float(ttl_days) if ttl_days else None)
         emotion, action_name = Live2DActions.star()
         return (f"已记住：{content}", emotion, action_name, None)
+    if tool_name == "control_servo":
+        return await control_servo(tool_args.get("angle", 90))
     logger.warning(f"未知工具调用: {tool_name}")
     return (f"不支持的工具: {tool_name}", None, None, None)

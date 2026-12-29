@@ -203,10 +203,17 @@ void loop() {
       http.addHeader("X-API-Key", cfgKey);
     }
     int code = http.POST(fb->buf, fb->len);
-    if (code != 200) {
+    if (code == 200) {
+      // 必须读空响应体，否则 keep-alive 连接很快会被残留数据堵死导致断连
+      http.getString();
+    } else {
       Serial.printf("[PUSH] HTTP %d (size=%u)\n", code, (unsigned)fb->len);
       http.end();
+      wifiClient.stop();
     }
+  } else {
+    http.end();
+    wifiClient.stop();
   }
 
   esp_camera_fb_return(fb);

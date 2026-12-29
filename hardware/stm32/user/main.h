@@ -9,6 +9,7 @@
 #include "wifi.h"
 #include "usart1.h"
 #include "serial.h"
+#include "servo.h"
 
 //�ر�JTAG���ܣ���SWD����
 inline void JTAG_SWD_Config(void)
