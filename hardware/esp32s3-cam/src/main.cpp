@@ -1,13 +1,94 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <DNSServer.h>
+#include <WebServer.h>
+#include <Preferences.h>
 #include <HTTPClient.h>
 #include "esp_camera.h"
 #include "settings.h"
 
 static WiFiClient wifiClient;
 static HTTPClient http;
+static Preferences prefs;
+static DNSServer dnsServer;
+static WebServer portal(80);
+
+static String cfgSsid;
+static String cfgPass;
+static String cfgKey;
+
 static bool camReady = false;
+static bool inApMode = false;
 static unsigned long lastPushMs = 0;
+
+static void loadConfig() {
+  prefs.begin("camcfg", true);
+  cfgSsid = prefs.getString("ssid", WIFI_SSID);
+  cfgPass = prefs.getString("pass", WIFI_PASSWORD);
+  cfgKey  = prefs.getString("key",  API_ACCESS_KEY);
+  prefs.end();
+}
+
+static void saveConfig(const String &ssid, const String &pass, const String &key) {
+  prefs.begin("camcfg", false);
+  prefs.putString("ssid", ssid);
+  prefs.putString("pass", pass);
+  prefs.putString("key",  key);
+  prefs.end();
+}
+
+static void startConfigPortal() {
+  inApMode = true;
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASSWORD);
+  dnsServer.start(53, "*", WiFi.softAPIP());
+  Serial.printf("[AP] 已开启配网热点: %s，请手机连接后自动弹出或访问 http://%s\n",
+                AP_SSID, WiFi.softAPIP().toString().c_str());
+
+  portal.on("/", HTTP_GET, []() {
+    String html = R"rawliteral(<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大肥鱼摄像头配网</title>
+<style>
+body{font-family:sans-serif;background:#101424;color:#eef;margin:0;padding:24px;}
+.card{max-width:380px;margin:20px auto;background:#1a2038;padding:22px;border-radius:12px;}
+h2{margin:0 0 14px;font-size:18px;}
+label{display:block;font-size:13px;color:#aab;margin:10px 0 4px;}
+input{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #334;background:#0e1220;color:#fff;font-size:14px;}
+button{width:100%;margin-top:16px;padding:11px;border:none;border-radius:8px;background:#4ecdc4;color:#0b1220;font-size:15px;font-weight:700;cursor:pointer;}
+</style></head><body><div class="card">
+<h2>📷 大肥鱼摄像头配网</h2>
+<form method="POST" action="/save">
+<label>2.4GHz WiFi 名称</label><input name="ssid" required value=")rawliteral" + cfgSsid + R"rawliteral(">
+<label>WiFi 密码</label><input name="pass" type="password" value=")rawliteral" + cfgPass + R"rawliteral(">
+<label>API 密钥（可选，与服务器 .env 一致）</label><input name="key" value=")rawliteral" + cfgKey + R"rawliteral(">
+<button type="submit">保存并重启连接</button>
+</form></div></body></html>)rawliteral";
+    portal.send(200, "text/html; charset=utf-8", html);
+  });
+
+  portal.on("/save", HTTP_POST, []() {
+    String s = portal.arg("ssid");
+    String p = portal.arg("pass");
+    String k = portal.arg("key");
+    s.trim();
+    k.trim();
+    saveConfig(s, p, k);
+    portal.send(200, "text/html; charset=utf-8",
+                "<meta charset='utf-8'><h3>✅ 已保存，正在重启连接 WiFi...</h3>");
+    delay(1000);
+    ESP.restart();
+  });
+
+  // Captive Portal：拦截安卓/iOS 联网检测，自动跳转到配网首页
+  portal.onNotFound([]() {
+    portal.sendHeader("Location", "http://192.168.4.1/", true);
+    portal.send(302, "text/plain", "");
+  });
+
+  portal.begin();
+}
 
 static bool initCamera() {
   camera_config_t config = {};
@@ -42,16 +123,16 @@ static bool initCamera() {
     Serial.printf("[CAM] 初始化失败: 0x%x\n", err);
     return false;
   }
-  Serial.println("[CAM] 初始化成功 (PSRAM 双缓冲)");
+  Serial.println("[CAM] 初始化成功");
   return true;
 }
 
-static void ensureWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return;
-  Serial.printf("[WiFi] 正在连接 %s ...\n", WIFI_SSID);
+static bool connectWiFi() {
+  if (cfgSsid.length() == 0) return false;
+  Serial.printf("[WiFi] 正在连接 %s ...\n", cfgSsid.c_str());
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);  // 关闭 WiFi 省电，显著降低推流延迟
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.setSleep(false);
+  WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());
 
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
@@ -59,33 +140,47 @@ static void ensureWiFi() {
   }
   if (WiFi.status() == WL_CONNECTED) {
     Serial.printf("[WiFi] 已连接，IP: %s\n", WiFi.localIP().toString().c_str());
-  } else {
-    Serial.println("[WiFi] 连接超时，稍后重试");
+    return true;
   }
+  Serial.println("[WiFi] 连接超时");
+  return false;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("\n=== 大肥鱼 ESP32-S3-CAM 精简推流启动 ===");
+  Serial.println("\n=== 大肥鱼 ESP32-CAM 精简推流启动 ===");
 
+  loadConfig();
   camReady = initCamera();
-  ensureWiFi();
 
-  http.setReuse(true);  // 复用 HTTP 长连接，减少握手耗时
+  if (!connectWiFi()) {
+    startConfigPortal();
+    return;
+  }
+
+  http.setReuse(true);
   http.setTimeout(3000);
 }
 
 void loop() {
-  if (!camReady) {
-    delay(3000);
-    camReady = initCamera();
+  if (inApMode) {
+    dnsServer.processNextRequest();
+    portal.handleClient();
+    delay(5);
     return;
   }
 
-  ensureWiFi();
   if (WiFi.status() != WL_CONNECTED) {
-    delay(1000);
+    if (!connectWiFi()) {
+      startConfigPortal();
+    }
+    return;
+  }
+
+  if (!camReady) {
+    delay(3000);
+    camReady = initCamera();
     return;
   }
 
@@ -104,8 +199,8 @@ void loop() {
 
   if (http.begin(wifiClient, SERVER_FRAME_URL)) {
     http.addHeader("Content-Type", "image/jpeg");
-    if (strlen(API_ACCESS_KEY) > 0) {
-      http.addHeader("X-API-Key", API_ACCESS_KEY);
+    if (cfgKey.length() > 0) {
+      http.addHeader("X-API-Key", cfgKey);
     }
     int code = http.POST(fb->buf, fb->len);
     if (code != 200) {

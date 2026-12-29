@@ -5,7 +5,7 @@ import os
 import time
 import httpx
 from ..config import DOUBAO_CHAT_KEY
-from .mqtt_light import send_shared_attributes
+from .mqtt_light import send_shared_attributes, is_device_online
 from .actions import Live2DActions
 from .weather import fetch_weather
 from .time import now
@@ -97,6 +97,10 @@ LLM_TOOLS = [LIGHT_TOOL, WEATHER_TOOL, TIME_TOOL, CAMERA_TOOL]
 
 async def control_light(action: str, color: str = "red") -> tuple[str, str | None, str | None, str | None]:
     """开关灯 / 切换颜色。"""
+    if not is_device_online():
+        emotion, action_name = Live2DActions.black_face()
+        return ("灯光设备当前离线，无法控制，请检查 ESP32 是否已通电并连接网络。", emotion, action_name, None)
+
     if action == "off":
         await send_shared_attributes({"color": "off"})
         emotion, action_name = Live2DActions.doze()
@@ -175,7 +179,10 @@ async def see_camera(question: str = "请简短描述当前画面里看到了什
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": f"你是大肥鱼的视觉模块，请客观简洁地回答：{q}"},
+                    {
+                        "type": "text",
+                        "text": f"你是大肥鱼的视觉模块，请客观简洁地回答：{q}（同时说明画面里是否有人以及当前光线/灯光情况）",
+                    },
                     {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
                 ],
             }

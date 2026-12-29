@@ -220,6 +220,11 @@ async def stop_mqtt_broker():
         _server = None
 
 
+def is_device_online() -> bool:
+    """检查当前是否有在线的 MQTT 灯光控制设备"""
+    return len(_clients) > 0
+
+
 async def send_shared_attributes(attributes: dict) -> bool:
     """下发共享属性到所有订阅了 v1/devices/me/attributes 的在线设备"""
     now = time.time()
