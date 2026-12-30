@@ -47,7 +47,7 @@ app.add_middleware(
 @app.middleware("http")
 async def api_key_guard(request: Request, call_next):
     """公网统一访问密钥校验（桌面挂件 / 网页 / 小程序共用 .env 中的 API_ACCESS_KEY）"""
-    if request.method == "OPTIONS" or request.url.path == "/api/auth/login":
+    if request.method == "OPTIONS" or request.url.path in ("/api/auth/login", "/api/thingsboard"):
         return await call_next(request)
     expected = os.getenv("API_ACCESS_KEY", "").strip()
     if expected and (request.url.path.startswith("/api") or request.url.path.startswith("/v1")):

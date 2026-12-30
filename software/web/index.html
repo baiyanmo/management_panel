@@ -146,7 +146,7 @@
       cursor: pointer;
     }
     .auth-err { font-size: 12px; color: #f87171; min-height: 16px; }
-    #btn-auth {
+    #btn-auth, #btn-tb {
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.12);
       color: #cbd5e1;
@@ -155,7 +155,29 @@
       border-radius: 999px;
       cursor: pointer;
     }
-    #btn-auth:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    #btn-auth:hover, #btn-tb:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    #btn-tb.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    /* ThingsBoard Lite 嵌入式视图 */
+    #tb-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      display: none;
+      flex-direction: column;
+      background: #eeeeee;
+    }
+    #tb-stage.open { display: flex; }
+    #tb-frame {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
   </style>
 </head>
 <body>
@@ -167,6 +189,7 @@
         <span class="pet-badge">桌面挂件联动中</span>
       </span>
       <div class="win-btns">
+        <button id="btn-tb" title="切换 ThingsBoard Lite 物联网监控台">📡 ThingsBoard Lite</button>
         <button id="btn-auth" title="账号登录 / 切换">👤 登录</button>
         <span>─</span><span>□</span><span>✕</span>
       </div>
@@ -176,6 +199,9 @@
     <div id="main-area">
       <div id="ambient-bg"></div>
       <div id="chat-stage"></div>
+      <div id="tb-stage">
+        <iframe id="tb-frame" title="ThingsBoard Lite · 大肥鱼物联网平台"></iframe>
+      </div>
     </div>
   </div>
 

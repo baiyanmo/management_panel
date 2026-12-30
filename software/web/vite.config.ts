@@ -60,6 +60,14 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           headers: apiKey ? { 'X-API-Key': apiKey } : undefined,
         },
+        '/thingsboard': {
+          target: 'http://47.238.126.26:8001',
+          changeOrigin: true,
+        },
+        '/mqtt': {
+          target: 'http://47.238.126.26:8001',
+          changeOrigin: true,
+        },
       },
     },
     optimizeDeps: {

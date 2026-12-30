@@ -85,6 +85,22 @@ async function main() {
   const ambientBg = document.getElementById('ambient-bg')!
   const chatStage = document.getElementById('chat-stage')!
 
+  // ---- ThingsBoard Lite 内嵌切换 ----
+  const tbBtn = document.getElementById('btn-tb') as HTMLButtonElement | null
+  const tbStage = document.getElementById('tb-stage')
+  const tbFrame = document.getElementById('tb-frame') as HTMLIFrameElement | null
+  if (tbBtn && tbStage && tbFrame) {
+    tbBtn.addEventListener('click', () => {
+      const opening = !tbStage.classList.contains('open')
+      if (opening && !tbFrame.src) {
+        tbFrame.src = '/api/thingsboard'
+      }
+      tbStage.classList.toggle('open', opening)
+      tbBtn.classList.toggle('active', opening)
+      tbBtn.textContent = opening ? '🐟 返回控制面板' : '📡 ThingsBoard Lite'
+    })
+  }
+
   const updateAmbientLight = (color: string) => {
     ambientBg.style.filter = color === 'off' ? 'brightness(0.25)' : 'brightness(1)'
   }

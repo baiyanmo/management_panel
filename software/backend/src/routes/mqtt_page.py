@@ -395,5 +395,6 @@ HTML = """<!DOCTYPE html>
 
 @router.get("/mqtt", response_class=HTMLResponse)
 @router.get("/thingsboard", response_class=HTMLResponse)
+@router.get("/api/thingsboard", response_class=HTMLResponse)
 async def mqtt_monitor_page():
     return HTML
